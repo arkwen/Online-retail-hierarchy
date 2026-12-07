@@ -262,20 +262,28 @@ class HierarchicalReconciler:
 
     def top_down(self, base_preds: pd.DataFrame, train_df: pd.DataFrame) -> pd.DataFrame:
         """Распределение прогноза Total по средним историческим долям на train."""
-        props = (train_df[self.bottom_nodes].sum(axis=0) / train_df["Total"].sum()).to_numpy(dtype=float)
+        total = train_df["Total"].sum()
+        if total > 0:
+            props = (train_df[self.bottom_nodes].sum(axis=0) / total).to_numpy(dtype=float)
+        else:
+            props = np.full(len(self.bottom_nodes), 1 / len(self.bottom_nodes))
         total_hat = base_preds["Total"].to_numpy(dtype=float)[:, None]
         return self._to_df(total_hat * props[None, :], base_preds.index)
 
     def middle_out(self, base_preds: pd.DataFrame, train_df: pd.DataFrame) -> pd.DataFrame:
         """
         Прогнозирование со среднего уровня (Region):
-        вверх до Total — суммированием, вниз до Category — по историческим долям внутри региона.
+        вверх до Total - суммированием, вниз до Category - по историческим долям внутри региона.
         """
         b_tilde = np.zeros((len(base_preds), len(self.bottom_nodes)), dtype=float)
         for region in self.levels["Region"]:
             child_cols = [c for c in self.bottom_nodes if c.startswith(f"{region}_")]
             child_idx = [self.bottom_nodes.index(c) for c in child_cols]
-            props = (train_df[child_cols].sum(axis=0) / train_df[region].sum()).to_numpy(dtype=float)
+            region_total = train_df[region].sum()
+            if region_total > 0:
+                props = (train_df[child_cols].sum(axis=0) / region_total).to_numpy(dtype=float)
+            else:
+                props = np.full(len(child_cols), 1 / len(child_cols))
             reg_hat = base_preds[region].to_numpy(dtype=float)[:, None]
             b_tilde[:, child_idx] = reg_hat * props[None, :]
         return self._to_df(b_tilde, base_preds.index)
@@ -295,7 +303,7 @@ class HierarchicalReconciler:
         return self._to_df(y_hat @ P.T, base_preds.index)
 
     def mint(self, base_preds: pd.DataFrame, train_resids: pd.DataFrame) -> pd.DataFrame:
-        """MinT: W = Cov(e) — ковариационная матрица ошибок на train."""
+        """MinT: W = Cov(e) - ковариационная матрица ошибок на train."""
         y_hat = base_preds[self.all_nodes].to_numpy(dtype=float)
         W = np.cov(train_resids[self.all_nodes].to_numpy(dtype=float), rowvar=False)
         W_inv = np.linalg.pinv(W, rcond=1e-8)
