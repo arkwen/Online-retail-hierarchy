@@ -1,11 +1,8 @@
 [project]
 name = "online-retail-hierarchy"
 version = "0.1.0"
-description = "Add your description here"
+description = "Hierarchical forecasting and reconciliation of Online Retail sales"
 readme = "README.md"
-authors = [
-    { name = "Ваше Имя", email = "ruslan.arkwen@gmail.com" }
-]
 requires-python = ">=3.12"
 dependencies = []
 
